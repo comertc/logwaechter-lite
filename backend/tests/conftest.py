@@ -40,6 +40,12 @@ def client() -> TestClient:
 
 
 @pytest.fixture
+def db_session() -> Generator[Session]:
+    with TestingSession() as session:
+        yield session
+
+
+@pytest.fixture
 def auth_headers(client: TestClient) -> dict[str, str]:
     response = client.post(
         "/api/auth/register",
