@@ -33,6 +33,36 @@ def test_login_accepts_valid_credentials(client: TestClient) -> None:
     assert response.json()["access_token"]
 
 
+def test_login_accepts_seeded_local_demo_address(client: TestClient, db_session) -> None:
+    from app.config.security import hash_password
+    from app.models.user import User
+
+    db_session.add(
+        User(
+            email="demo@logwaechter.local",
+            password_hash=hash_password("demo-password"),
+        )
+    )
+    db_session.commit()
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "demo@logwaechter.local",
+            "password": "demo-password",
+        },
+    )
+
+    assert response.status_code == 200
+    token = response.json()["access_token"]
+    me_response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert me_response.status_code == 200
+    assert me_response.json()["email"] == "demo@logwaechter.local"
+
+
 def test_me_rejects_unauthenticated_request(client: TestClient) -> None:
     response = client.get("/api/auth/me")
 
