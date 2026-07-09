@@ -1,127 +1,163 @@
 # LogWächter Lite
 
-LogWächter Lite is a small defensive security learning and portfolio project for
-analyzing uploaded web application logs. It validates CSV or JSON files, stores valid
-events, applies simple detection rules, and presents reviewable alerts in a dashboard.
+LogWächter Lite is a small defensive security dashboard for uploaded web application
+logs. It accepts CSV and JSON files, keeps the valid rows, applies a handful of
+explainable detection rules, and turns the matches into alerts that can be reviewed
+from a web interface.
 
-LogWächter Lite is inspired by basic SIEM workflows. It is not intended to replace a
-production security monitoring platform.
+I built it to practise the parts of security-aware application development that are
+easy to miss in isolated tutorials: validating imperfect input, keeping user data
+separated, explaining why an alert exists, testing threshold behaviour, and packaging
+the whole application so somebody else can run it.
 
-This project analyzes uploaded demo application logs using simple, explainable
-detection rules. It does not scan external systems, exploit vulnerabilities, or
-perform automated blocking.
+This is not a SIEM replacement. It does not scan networks, exploit systems, consume
+live traffic, or block IP addresses. All bundled examples are synthetic.
 
-## Problem and use case
+## A quick look at the workflow
 
-Application logs contain useful security signals, but raw rows are difficult to review.
-This project demonstrates a small end-to-end workflow: safe file ingestion, validation,
-rule-based analysis, risk scoring, ownership checks, API development, testing,
-containers, and CI.
+1. Register an account or prepare the optional demo account.
+2. Upload application logs, or load the synthetic data from the import page.
+3. Review how many rows were accepted or rejected.
+4. Inspect generated alerts, their risk scores, and the events behind them.
+5. Mark an alert as open, reviewed, or dismissed.
 
-## Features
+The dashboard also shows failed logins, denied requests, suspicious source IPs, recent
+alerts, top sources, and activity from the last 24 hours.
 
-- Register, sign in, and JWT-protected API access
-- CSV and JSON uploads up to 5 MB
-- Independent valid/invalid row counts
-- Synthetic demo import using reserved IP ranges
-- Six deterministic detection rules
-- Risk scores from 0 to 100 and LOW/MEDIUM/HIGH severity
-- Event filters and pagination
-- Alert filters, details, related events, and status review
-- Dashboard counts, recent alerts, top source IPs, and 24-hour activity
-- Per-user ownership isolation
-- Alembic migrations, Docker Compose, automated tests, and CI
+## Run it with Docker
 
-## Tech stack and dependency choices
-
-The frontend uses React and TypeScript for typed UI components, Vite for a small build
-setup, React Router for page navigation, and Tailwind CSS for a responsive design
-system. No chart library is required; the small activity chart uses CSS.
-
-The backend uses FastAPI for the HTTP API, Pydantic for validation,
-SQLAlchemy 2 for database access, Alembic for migrations, PostgreSQL for runtime
-storage, `pwdlib` with Argon2 for password hashes, PyJWT for access tokens, and
-`python-multipart` for uploads. Ruff handles linting and formatting; Pytest and httpx
-exercise the API and detection engine.
-
-## Architecture
-
-```text
-React UI (Nginx) -> FastAPI -> PostgreSQL
-                         |
-                  upload parser
-                         |
-                  detection engine -> alerts
-```
-
-More detail: [docs/architecture.md](docs/architecture.md).
-
-## Detection and risk scoring
-
-The rules cover repeated failed logins, unauthorized access, repeated 404 responses,
-high request volume, tool-like user agents, and one username appearing from multiple
-IP addresses. Risk scores are clamped to 0–100:
-
-- 0–29: LOW
-- 30–69: MEDIUM
-- 70–100: HIGH
-
-Exact thresholds, contributions, and false-positive notes are in
-[docs/detection-rules.md](docs/detection-rules.md).
-
-## Data model
-
-- `User`: account and password hash
-- `LogImport`: source filename and validation counts
-- `LogEvent`: normalized valid event linked to its owner and import
-- `DetectionRule`: read-only rule metadata
-- `SecurityAlert`: rule match, score, severity, time range, and review status
-
-Indexes cover frequent timestamp, IP, event type, HTTP status, severity, source, and
-creation-time filters.
-
-## API endpoints
-
-| Area | Endpoints |
-| --- | --- |
-| Health | `GET /api/health` |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
-| Imports | `POST /api/imports/upload`, `POST /api/imports/demo`, `GET /api/imports`, `GET /api/imports/{id}` |
-| Events | `GET /api/events`, `GET /api/events/{id}` |
-| Alerts | `GET /api/alerts`, `GET /api/alerts/{id}`, `PATCH /api/alerts/{id}/status` |
-| Dashboard | `GET /api/dashboard/summary` |
-| Rules | `GET /api/detection-rules` |
-
-FastAPI exposes interactive local API documentation at `http://localhost:8000/docs`.
-
-## Sample log format
-
-See [docs/sample-log-format.md](docs/sample-log-format.md) and
-[examples/sample-logs.csv](examples/sample-logs.csv). Examples contain only synthetic
-identities and documentation-only IP addresses.
-
-## Docker setup
-
-Prerequisites: Docker with Compose support. Copy the example configuration and replace
-the placeholder values before any shared deployment:
+You need Docker with Compose support.
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:5173`. The API is available on
-`http://localhost:8000/api/health`.
+Open [http://localhost:5173](http://localhost:5173). The backend health endpoint is
+available at [http://localhost:8000/api/health](http://localhost:8000/api/health), and
+FastAPI serves interactive API documentation at
+[http://localhost:8000/docs](http://localhost:8000/docs).
 
-Apply migrations manually when needed:
+Migrations run automatically when the backend container starts.
 
-```bash
-docker compose exec backend alembic upgrade head
+## Demo account
+
+Choose a local password in `.env`:
+
+```env
+DEMO_USER_PASSWORD=choose-a-local-demo-password
 ```
 
-## Local setup
+With the containers running, create the demo account and its data:
 
-Backend:
+```bash
+docker compose exec backend python -m scripts.seed_demo
+```
+
+Then sign in with:
+
+- Email: `demo@logwaechter.local`
+- Password: the value of `DEMO_USER_PASSWORD`
+
+The seed command is repeatable. Running it again resets the demo account's events and
+alerts and applies the current password from `.env`.
+
+If you would rather use your own account, register in the UI and select **Load demo
+data** on the import page.
+
+## What it detects
+
+| Rule | Condition | Default result |
+| --- | --- | --- |
+| Multiple failed logins | 5 failures from one IP in 10 minutes | MEDIUM |
+| Repeated unauthorized access | 3 responses with status 401 or 403 in 5 minutes | MEDIUM |
+| Repeated missing paths | 20 responses with status 404 in 5 minutes | MEDIUM |
+| High request volume | 100 requests from one IP in 1 minute | HIGH |
+| Tool-like user agent | curl, python-requests, wget, sqlmap, or unknown-bot | LOW |
+| One user, several IPs | 3 IPs for one username in 15 minutes | MEDIUM |
+
+Context can change the score. Ten failed logins raise the result to high severity,
+admin endpoints add risk, and a tool-like user agent adds a small contribution when
+another rule also matches. Scores are capped at 100:
+
+- `0–29`: LOW
+- `30–69`: MEDIUM
+- `70–100`: HIGH
+
+Unusual does not always mean malicious. Broken links, VPN use, mobile networks, load
+tests, and administration scripts can all produce legitimate matches. The rule
+reference records those trade-offs in
+[docs/detection-rules.md](docs/detection-rules.md).
+
+## Architecture
+
+```text
+Browser
+   |
+Nginx + React
+   |
+FastAPI
+   |---- log parser ---- detection engine ---- alerts
+   |
+PostgreSQL
+```
+
+The repository is a small monorepo:
+
+- `frontend/`: React, TypeScript, Vite, React Router, and Tailwind CSS
+- `backend/`: FastAPI, Pydantic, SQLAlchemy 2, Alembic, and PostgreSQL
+- `docs/`: architecture, rule behaviour, security notes, and input examples
+- `.github/workflows/ci.yml`: backend, frontend, and container build checks
+
+The frontend production image is served by Nginx, which proxies `/api` to FastAPI.
+Every user-owned database query includes the authenticated user ID. A fuller request
+flow is documented in [docs/architecture.md](docs/architecture.md).
+
+## Data model
+
+- `User` stores the account and Argon2 password hash.
+- `LogImport` records the source file and validation counts.
+- `LogEvent` contains normalized valid rows.
+- `DetectionRule` describes the read-only rules shown in the UI.
+- `SecurityAlert` stores the match, score, severity, time range, and review status.
+
+Indexes cover the timestamp, IP address, event type, HTTP status, alert severity,
+source IP, and creation time fields used by the main filters.
+
+## API
+
+| Area | Endpoints |
+| --- | --- |
+| Health | `GET /api/health` |
+| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Imports | `POST /api/imports/upload`, `POST /api/imports/demo`, `GET /api/imports`, `GET /api/imports/{id}` |
+| Events | `GET /api/events`, `GET /api/events/{id}` |
+| Alerts | `GET /api/alerts`, `GET /api/alerts/{id}`, `PATCH /api/alerts/{id}/status` |
+| Dashboard | `GET /api/dashboard/summary` |
+| Rules | `GET /api/detection-rules` |
+
+Event filters cover IP address, event type, alert severity, HTTP status, date range,
+and pagination. Alert filters cover severity, source IP, and review status.
+
+## Log format
+
+CSV and JSON are supported up to 5 MB. Rows are validated independently, so one bad
+entry does not discard the rest of the file. Required fields are:
+
+- `timestamp`
+- `ip_address`
+- `event_type`
+- `endpoint`
+- `http_method`
+- `http_status`
+
+`username` and `user_agent` are optional. See
+[docs/sample-log-format.md](docs/sample-log-format.md) or use
+[examples/sample-logs.csv](examples/sample-logs.csv).
+
+## Local development
+
+### Backend
 
 ```bash
 cd backend
@@ -132,7 +168,10 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Frontend in another terminal:
+The local default database is SQLite. Set `DATABASE_URL` if you want to use
+PostgreSQL outside Docker.
+
+### Frontend
 
 ```bash
 cd frontend
@@ -140,81 +179,78 @@ npm install
 npm run dev
 ```
 
-## Environment variables
+The Vite development server expects the API at `http://localhost:8000/api` unless
+`VITE_API_URL` says otherwise.
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | SQLAlchemy database connection |
-| `JWT_SECRET` | JWT signing secret; replace every example value |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime |
-| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
-| `MAX_UPLOAD_BYTES` | Upload byte limit; default 5 MB |
-| `DEMO_USER_PASSWORD` | Password used only by the optional seed command |
-| `VITE_API_URL` | Frontend API base URL |
+## Tests and quality checks
 
-Real `.env` files are ignored. Only `.env.example` files belong in Git.
-
-## Demo data
-
-After the containers are running:
-
-```bash
-docker compose exec backend python -m scripts.seed_demo
-```
-
-This creates or reuses `demo@logwaechter.local`. Set `DEMO_USER_PASSWORD` in your local
-`.env`; no working demo password is stored in the repository. An authenticated user
-can instead select **Load demo data** on the import page.
-
-## Testing and quality checks
+Backend:
 
 ```bash
 cd backend
 ruff check .
 ruff format --check .
 pytest
+```
 
-cd ../frontend
+Frontend:
+
+```bash
+cd frontend
 npm run lint
+npm test
 npm run build
 ```
 
-The backend tests use an isolated in-memory database and cover authentication, upload
-validation, detection thresholds, scoring, dashboard results, status updates, and
-cross-user access isolation.
+The backend suite uses an isolated in-memory database. It covers authentication,
+partial imports, size and type validation, detection thresholds, risk scoring,
+dashboard results, alert status changes, repeatable demo seeding, and cross-user
+isolation. Frontend tests cover token handling and expired-session behaviour.
 
-## Security notes and limitations
+GitHub Actions runs these checks and builds both Docker images on pushes and pull
+requests.
 
-Implemented controls and tradeoffs are documented in
-[docs/security.md](docs/security.md). Important limitations:
+## Environment variables
 
-- This is not a real-time SIEM and has no agent or streaming pipeline.
-- Rule-based alerts can produce false positives.
-- The application does not automatically block addresses.
-- Analysis is file-import based.
-- Authentication omits production features such as MFA, token revocation, refresh
-  rotation, account recovery, and login rate limiting.
-- Local-storage JWT handling keeps the learning project understandable. A production
-  design should prefer carefully configured secure HTTP-only cookies and appropriate
-  CSRF protection.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | SQLAlchemy database connection |
+| `JWT_SECRET` | Access-token signing secret |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `MAX_UPLOAD_BYTES` | Upload limit in bytes |
+| `DEMO_USER_PASSWORD` | Password applied by the demo seed command |
+| `VITE_API_URL` | Frontend API base URL |
 
-Do not upload real personal, customer, or company logs to a public demo.
+Copy an example file for local use and replace its placeholders. Real `.env` files are
+ignored by Git.
 
-## What I learned
+## Security decisions and limits
 
-This project connects file validation, relational ownership, time-window detection,
-bounded risk scoring, API tests, a typed frontend, database migrations, containers,
-and CI in one explainable workflow. The rules also demonstrate why defensive tools
-must communicate uncertainty instead of declaring every unusual event an attack.
+Passwords use Argon2, uploads are type- and size-checked, SQLAlchemy builds
+parameterized queries, CORS is configurable, and authenticated queries enforce
+ownership. The examples use only reserved documentation IP ranges.
 
-## Future improvements
+There are deliberate limits:
 
-- Refresh-token rotation and secure cookie authentication
-- Login and upload rate limiting
-- Import deduplication and background processing for larger safe datasets
-- Additional rule tuning and analyst notes
-- Better accessibility and frontend component tests
-- Retention settings and export of reviewed findings
+- Processing is file based; there is no agent or streaming pipeline.
+- Rules can produce false positives.
+- Authentication does not include MFA, refresh-token rotation, account recovery, or
+  login rate limiting.
+- The browser stores the JWT in local storage to keep this learning project compact.
+  A deployed application should use a carefully configured secure HTTP-only cookie
+  and the corresponding CSRF protections.
+- Alerts support human review but never trigger automatic blocking.
+
+Please do not upload personal, customer, or company logs to a public demo. More detail
+is available in [docs/security.md](docs/security.md) and [SECURITY.md](SECURITY.md).
+
+## Possible next steps
+
+The most useful next improvements would be authentication rate limiting, secure cookie
+sessions, import deduplication, background processing for larger files, analyst notes,
+and frontend component coverage. Real-system scanning and offensive automation are
+intentionally outside the scope.
 
 ## Kurze deutsche Zusammenfassung
 

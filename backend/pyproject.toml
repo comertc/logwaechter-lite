@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "logwaechter-backend"
 version = "0.1.0"
 description = "API for the LogWächter Lite defensive log analysis project"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.16,<2",
