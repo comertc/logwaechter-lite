@@ -1,0 +1,4 @@
+timestamp,ip_address,event_type,username,endpoint,http_method,http_status,user_agent
+2026-07-09T10:00:00Z,192.0.2.10,LOGIN_SUCCESS,demo@example.com,/api/auth/login,POST,200,Mozilla/5.0
+2026-07-09T10:01:00Z,198.51.100.20,UNAUTHORIZED_ACCESS,,/admin,GET,403,Mozilla/5.0
+2026-07-09T10:02:00Z,203.0.113.30,REQUEST,,/api/catalog,GET,200,curl/8.0
