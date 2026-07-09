@@ -251,10 +251,3 @@ The most useful next improvements would be authentication rate limiting, secure 
 sessions, import deduplication, background processing for larger files, analyst notes,
 and frontend component coverage. Real-system scanning and offensive automation are
 intentionally outside the scope.
-
-## Kurze deutsche Zusammenfassung
-
-LogWächter Lite ist ein kleines Lern- und Portfolio-Projekt zur defensiven Analyse von
-Webanwendungs-Logs. Die Anwendung erkennt unter anderem wiederholte fehlgeschlagene
-Anmeldungen, unberechtigte Zugriffsversuche und ungewöhnlich hohe Anfragezahlen. Das
-Projekt ist kein produktives SIEM und führt keine Angriffe oder externen Scans durch.

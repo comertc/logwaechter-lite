@@ -5,6 +5,8 @@ import { api } from "../services/api";
 import type { ImportResult } from "../types";
 import { PageHeading } from "./DashboardPage";
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 export function ImportPage() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -17,6 +19,17 @@ export function ImportPage() {
     const body = new FormData();
     body.append("file", file);
     await execute(() => api<ImportResult>("/imports/upload", { method: "POST", body }));
+  };
+
+  const selectFile = (selectedFile: File | null) => {
+    setResult(null);
+    if (selectedFile && selectedFile.size > MAX_UPLOAD_BYTES) {
+      setFile(null);
+      setError("The selected file exceeds the 5 MB upload limit.");
+      return;
+    }
+    setError("");
+    setFile(selectedFile);
   };
 
   const execute = async (request: () => Promise<ImportResult>) => {
@@ -42,9 +55,20 @@ export function ImportPage() {
           <p className="mt-1 text-sm text-slate-600">Invalid rows are counted without discarding valid rows.</p>
           <label className="mt-5 block">
             <span className="label">CSV or JSON file</span>
-            <input className="field file:mr-4 file:border-0 file:bg-transparent file:font-medium" type="file" accept=".csv,.json" required onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="btn-secondary">Choose file</span>
+              <span className="text-sm text-slate-500" aria-live="polite">
+                {file ? file.name : "No file chosen"}
+              </span>
+            </span>
+            <input
+              className="sr-only"
+              type="file"
+              accept=".csv,.json"
+              onChange={(event) => selectFile(event.target.files?.[0] ?? null)}
+            />
           </label>
-          {file && <p className="mt-3 text-xs text-slate-500">{file.name} · {(file.size / 1024).toFixed(1)} KB</p>}
+          {file && <p className="mt-3 text-xs text-slate-500">{(file.size / 1024).toFixed(1)} KB</p>}
           <button className="btn-primary mt-5" disabled={loading || !file}>Import and analyze</button>
         </form>
         <section className="card p-6">
