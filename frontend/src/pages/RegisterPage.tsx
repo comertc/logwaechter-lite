@@ -40,15 +40,16 @@ export function RegisterPage() {
     <AuthShell title="Create account" subtitle="Use an account to keep imported data isolated.">
       <form className="space-y-4" onSubmit={submit}>
         {[
-          ["Email", "email", "email"],
-          ["Password", "password", "password"],
-          ["Confirm password", "confirmation", "password"],
-        ].map(([label, key, type]) => (
+          ["Email", "email", "email", "email"],
+          ["Password", "password", "password", "new-password"],
+          ["Confirm password", "confirmation", "password", "new-password"],
+        ].map(([label, key, type, autoComplete]) => (
           <label className="block" key={key}>
             <span className="label">{label}</span>
             <input
               className="field"
               type={type}
+              autoComplete={autoComplete}
               minLength={type === "password" ? 8 : undefined}
               required
               value={form[key as keyof typeof form]}

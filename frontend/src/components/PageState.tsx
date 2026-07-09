@@ -1,5 +1,9 @@
 export function LoadingState() {
-  return <div className="card p-8 text-center text-sm text-slate-500">Loading data…</div>;
+  return (
+    <div role="status" className="card p-8 text-center text-sm text-slate-500">
+      Loading data…
+    </div>
+  );
 }
 
 export function ErrorState({ message }: { message: string }) {

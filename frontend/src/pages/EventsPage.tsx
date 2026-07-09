@@ -35,7 +35,7 @@ export function EventsPage() {
           {["LOGIN_SUCCESS", "LOGIN_FAILED", "UNAUTHORIZED_ACCESS", "NOT_FOUND", "REQUEST"].map((type) => <option key={type}>{type}</option>)}
         </select>
         <input className="field" type="number" placeholder="HTTP status" value={filters.status} onChange={(event) => { setPage(1); setFilters({ ...filters, status: event.target.value }); }} />
-        <button className="btn-secondary" onClick={() => { setFilters({ ip: "", type: "", status: "" }); setPage(1); }}>Clear filters</button>
+        <button type="button" className="btn-secondary" onClick={() => { setFilters({ ip: "", type: "", status: "" }); setPage(1); }}>Clear filters</button>
       </div>
       {error ? <ErrorState message={error} /> : !data ? <LoadingState /> : data.items.length === 0 ? <EmptyState message="No events match these filters." /> : (
         <>
@@ -59,7 +59,7 @@ export function EventsPage() {
           </div>
           <div className="flex items-center justify-between text-sm text-slate-600">
             <span>{data.total} events</span>
-            <div className="flex gap-2"><button className="btn-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn-secondary" disabled={page * data.page_size >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>
+            <div className="flex gap-2"><button type="button" className="btn-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button><button type="button" className="btn-secondary" disabled={page * data.page_size >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>
           </div>
         </>
       )}

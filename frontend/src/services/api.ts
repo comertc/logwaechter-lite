@@ -1,5 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
 const TOKEN_KEY = "logwaechter_access_token";
+const AUTH_EVENT = "logwaechter-auth-change";
 
 export class ApiError extends Error {
   constructor(
@@ -16,10 +17,25 @@ export function getToken(): string | null {
 
 export function setToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
+  window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
 export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function isAuthenticated(): boolean {
+  return getToken() !== null;
+}
+
+export function subscribeAuth(callback: () => void): () => void {
+  window.addEventListener(AUTH_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(AUTH_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

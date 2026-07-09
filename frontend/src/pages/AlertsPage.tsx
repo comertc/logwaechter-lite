@@ -28,7 +28,7 @@ export function AlertsPage() {
         <select className="field" value={filters.severity} onChange={(event) => setFilters({ ...filters, severity: event.target.value })}><option value="">All severities</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option></select>
         <select className="field" value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="">All statuses</option><option>OPEN</option><option>REVIEWED</option><option>DISMISSED</option></select>
         <input className="field" placeholder="Source IP" value={filters.source} onChange={(event) => setFilters({ ...filters, source: event.target.value })} />
-        <button className="btn-secondary" onClick={() => setFilters({ severity: "", status: "", source: "" })}>Clear filters</button>
+        <button type="button" className="btn-secondary" onClick={() => setFilters({ severity: "", status: "", source: "" })}>Clear filters</button>
       </div>
       {error ? <ErrorState message={error} /> : !alerts ? <LoadingState /> : alerts.length === 0 ? <EmptyState message="No alerts match these filters." /> : (
         <div className="card overflow-x-auto">

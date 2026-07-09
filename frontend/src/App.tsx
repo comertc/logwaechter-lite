@@ -1,7 +1,8 @@
+import { useSyncExternalStore } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { Layout } from "./components/Layout";
-import { getToken } from "./services/api";
+import { isAuthenticated, subscribeAuth } from "./services/api";
 import { AlertDetailPage } from "./pages/AlertDetailPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -12,7 +13,12 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { RulesPage } from "./pages/RulesPage";
 
 function ProtectedLayout() {
-  return getToken() ? <Layout /> : <Navigate to="/login" replace />;
+  const authenticated = useSyncExternalStore(
+    subscribeAuth,
+    isAuthenticated,
+    () => false,
+  );
+  return authenticated ? <Layout /> : <Navigate to="/login" replace />;
 }
 
 export default function App() {
